@@ -1,48 +1,31 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:gsheet/models/invoice.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:number_to_character/number_to_character.dart';
 import 'package:intl/intl.dart';
 
-class pdf {
-  static Future<void> doIt(BuildContext ctx, String name, String add,
-      final itemlist, bool isP, String InvoiceNo, String signURL) async {
-    // final img =await AssetImage('asset/sign.jpg');
-    final img = await networkImage(signURL);
-    // final img = await networkImage(
-    //    'https://csepstuacbd-my.sharepoint.com/personal/tanvirrobin18_cse_pstu_ac_bd/_layouts/15/embed.aspx?UniqueId=fda051c6-af21-47b7-84eb-4462720228f9');
+/// A service that handles PDF generation and printing.
+class PdfService {
+  /// Generates a PDF invoice.
+  ///
+  /// The [invoice] object contains all the data to be included in the PDF.
+  /// If [isPreview] is true, the PDF will be displayed in a preview dialog.
+  /// Otherwise, it will be shared.
+  Future<void> generateInvoice(Invoice invoice, bool isPreview) async {
+    final img = await networkImage(invoice.signUrl);
     var converter = NumberToCharacterConverter('en');
     final pdf = pw.Document();
 
-    double totalSum() {
-      double x = 0;
-      itemlist.forEach((element) {
-        x += double.parse(element['price'].toString()) *
-            double.parse(element['quantity'].toString());
-      });
-      return x;
-    }
+    final ttf = await pw.Font.ttf(await rootBundle.load('fonts/Cambria.ttf'));
+    final ttfB = await pw.Font.ttf(await rootBundle.load('fonts/cambriab.ttf'));
 
-    double Netpay() {
-      double x = (totalSum() + (totalSum() * .15));
-      return x;
-    }
-
-    double findh() {
-      double x = 490;
-      x += itemlist.length * 20;
-      return x + 15;
-    }
-
-    final ttf = await fontFromAssetBundle('fonts/Cambria.ttf');
-    final ttfB = await fontFromAssetBundle('fonts/cambriab.ttf');
     pdf.addPage(pw.Page(
         margin: const pw.EdgeInsets.fromLTRB(20, 0, 20, 20),
         pageFormat: PdfPageFormat.a4,
         build: (pw.Context context) {
           return pw.Container(
-              height: findh(),
               decoration: pw.BoxDecoration(
                   border: pw.Border.all(
                 width: 0.4,
@@ -145,7 +128,7 @@ class pdf {
                               pw.Padding(
                                 padding: pw.EdgeInsets.all(3),
                                 child: pw.Text(
-                                  '$name',
+                                  invoice.customer.name,
                                   style: pw.TextStyle(font: ttf, fontSize: 10),
                                 ),
                               ),
@@ -159,7 +142,7 @@ class pdf {
                               pw.Padding(
                                 padding: pw.EdgeInsets.all(3),
                                 child: pw.Text(
-                                  'H${InvoiceNo}',
+                                  'H${invoice.invoiceNumber}',
                                   style: pw.TextStyle(font: ttf, fontSize: 10),
                                 ),
                               ),
@@ -175,7 +158,7 @@ class pdf {
                               pw.Padding(
                                 padding: pw.EdgeInsets.all(3),
                                 child: pw.Text(
-                                  add,
+                                  invoice.customer.address,
                                   style: pw.TextStyle(font: ttf, fontSize: 10),
                                 ),
                               ),
@@ -189,7 +172,7 @@ class pdf {
                               pw.Padding(
                                 padding: pw.EdgeInsets.all(3),
                                 child: pw.Text(
-                                  DateFormat.yMMMd().format(DateTime.now()),
+                                  DateFormat.yMMMd().format(invoice.date),
                                   style: pw.TextStyle(font: ttf, fontSize: 10),
                                 ),
                               ),
@@ -314,6 +297,7 @@ class pdf {
                           ]),
                       pw.ListView.builder(
                           itemBuilder: (context, index) {
+                            final item = invoice.items[index];
                             return pw.Table(
                                 columnWidths: {
                                   0: pw.FixedColumnWidth(10),
@@ -337,43 +321,36 @@ class pdf {
                                             textAlign: pw.TextAlign.center)),
                                     pw.Padding(
                                       padding: pw.EdgeInsets.all(3),
-                                      child: pw.Text(
-                                          itemlist[index]['name'].toString(),
+                                      child: pw.Text(item.product.name,
                                           style: pw.TextStyle(
                                               font: ttf, fontSize: 11)),
                                     ),
                                     pw.Padding(
                                         padding: pw.EdgeInsets.all(3),
-                                        child: pw.Text(
-                                            itemlist[index]['type'].toString(),
+                                        child: pw.Text(item.product.type,
                                             style: pw.TextStyle(
                                                 font: ttf, fontSize: 11))),
                                     pw.Padding(
                                         padding: pw.EdgeInsets.all(3),
-                                        child: pw.Text(
-                                            itemlist[index]['pack'].toString(),
+                                        child: pw.Text(item.product.packSize,
                                             style: pw.TextStyle(
                                                 font: ttf, fontSize: 11))),
                                     pw.Padding(
                                         padding: pw.EdgeInsets.all(3),
-                                        child: pw.Text(
-                                            itemlist[index]['quantity']
-                                                .toString(),
+                                        child: pw.Text(item.quantity.toString(),
+                                            style: pw.TextStyle(
+                                                font: ttf, fontSize: 11),
+                                            textAlign: pw.TextAlign.center)),
+                                    pw.Padding(
+                                        padding: pw.EdgeInsets.all(3),
+                                        child: pw.Text(item.bonus.toString(),
                                             style: pw.TextStyle(
                                                 font: ttf, fontSize: 11),
                                             textAlign: pw.TextAlign.center)),
                                     pw.Padding(
                                         padding: pw.EdgeInsets.all(3),
                                         child: pw.Text(
-                                            itemlist[index]['bonus'].toString(),
-                                            style: pw.TextStyle(
-                                                font: ttf, fontSize: 11),
-                                            textAlign: pw.TextAlign.center)),
-                                    pw.Padding(
-                                        padding: pw.EdgeInsets.all(3),
-                                        child: pw.Text(
-                                            double.parse(
-                                                    itemlist[index]['price'])
+                                            item.product.unitPrice
                                                 .toStringAsFixed(2),
                                             style: pw.TextStyle(
                                                 font: ttf, fontSize: 11),
@@ -382,14 +359,14 @@ class pdf {
                                         padding:
                                             pw.EdgeInsets.fromLTRB(3, 3, 10, 3),
                                         child: pw.Text(
-                                            '${(double.parse(itemlist[index]['price'].toString()) * double.parse(itemlist[index]['quantity'].toString())).toStringAsFixed(2)}',
+                                            '${(item.product.unitPrice * item.quantity).toStringAsFixed(2)}',
                                             style: pw.TextStyle(
                                                 font: ttf, fontSize: 11),
                                             textAlign: pw.TextAlign.right)),
                                   ])
                                 ]);
                           },
-                          itemCount: itemlist.length),
+                          itemCount: invoice.items.length),
                       pw.ListView.builder(
                           itemBuilder: (context, index) {
                             return pw.Table(
@@ -459,7 +436,7 @@ class pdf {
                                     textAlign: pw.TextAlign.right)),
                             pw.Padding(
                               padding: pw.EdgeInsets.fromLTRB(3, 3, 10, 3),
-                              child: pw.Text(totalSum().toStringAsFixed(2),
+                              child: pw.Text(invoice.subtotal.toStringAsFixed(2),
                                   style: pw.TextStyle(font: ttf, fontSize: 11),
                                   textAlign: pw.TextAlign.right),
                             ),
@@ -486,7 +463,7 @@ class pdf {
                             pw.Padding(
                               padding: pw.EdgeInsets.fromLTRB(3, 3, 10, 3),
                               child: pw.Text(
-                                  '${(totalSum() * .15).toStringAsFixed(2)}',
+                                  '${invoice.tax.toStringAsFixed(2)}',
                                   style: pw.TextStyle(font: ttf, fontSize: 11),
                                   textAlign: pw.TextAlign.right),
                             ),
@@ -512,7 +489,7 @@ class pdf {
                                     textAlign: pw.TextAlign.right)),
                             pw.Padding(
                               padding: pw.EdgeInsets.fromLTRB(3, 3, 10, 3),
-                              child: pw.Text('${Netpay().toStringAsFixed(2)}',
+                              child: pw.Text('${invoice.total.toStringAsFixed(2)}',
                                   style: pw.TextStyle(font: ttf, fontSize: 11),
                                   textAlign: pw.TextAlign.right),
                             ),
@@ -541,7 +518,7 @@ class pdf {
                             pw.Padding(
                               padding: pw.EdgeInsets.fromLTRB(7, 3, 3, 3),
                               child: pw.Text(
-                                  '${converter.convertDouble(double.parse(Netpay().toStringAsFixed(2)))} Only',
+                                  '${converter.convertDouble(double.parse(invoice.total.toStringAsFixed(2)))} Only',
                                   style: pw.TextStyle(font: ttf, fontSize: 11),
                                   textAlign: pw.TextAlign.left),
                             ),
@@ -579,11 +556,6 @@ class pdf {
                         ],
                       ),
                       pw.Table(
-                        //  border: pw.TableBorder.symmetric(
-                        //       color: Colors.grey[600],
-                        //       //style: BorderStyle.solid,
-                        //       width: 0.5,
-                        //     ),
                         defaultVerticalAlignment:
                             pw.TableCellVerticalAlignment.middle,
                         columnWidths: {
@@ -627,14 +599,15 @@ class pdf {
                         ],
                       ),
                     ]))
-              ])); // Center
-        })); // Page// Page
-    if (isP) {
+              ]));
+        }));
+
+    if (isPreview) {
       await Printing.layoutPdf(
           onLayout: (PdfPageFormat format) async => pdf.save());
     } else {
       await Printing.sharePdf(
-          bytes: await pdf.save(), filename: 'H$InvoiceNo.pdf');
+          bytes: await pdf.save(), filename: 'H${invoice.invoiceNumber}.pdf');
     }
   }
 }
